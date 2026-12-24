@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Simplex-CCT Terrain + Cave Simulator</title>
+  <title>CCT Terrain Generator</title>
   <style>
     :root {
       --bg: #f2f5f7;
@@ -368,7 +368,18 @@
     #d3{display:flex;flex-direction:column}
     #c3{flex:1;height:auto;min-height:0}
     #o3{flex:none;margin:0 0 6px}
-    td input[type=number],td select{width:100%;min-width:0}
+    td input[type=number]{width:100%;min-width:0;padding-left:4px;padding-right:2px}
+    td select.cell{width:60px;min-width:60px;padding:4px 0 4px 4px}
+    .tpack{border:1px solid var(--mut);border-radius:8px;padding:8px;margin-bottom:10px}
+    .tpack input[type=text]{flex:1;min-width:0;font:inherit;padding:6px}
+    .lrow{display:flex;gap:6px;align-items:center;margin:5px 0}
+    .lrow select{flex:1;min-width:0}
+    .lrow input[type=number]{width:64px}
+    .kind{margin:8px 0;padding:8px;border:1px solid var(--ac);border-radius:6px}
+    .fullsw{border-bottom:1px solid var(--ln);padding-bottom:6px}
+    .fullsw input{width:22px;height:22px}
+    .trow{display:flex;gap:6px;align-items:center;margin-top:6px}
+    .trow label{flex:1;display:flex;gap:6px;align-items:center;justify-content:flex-start;min-width:0;overflow-wrap:anywhere}
     @media(max-width:860px) and (orientation:portrait){
       header span{display:none}
       main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,54fr) minmax(0,46fr);padding:6px;gap:6px}
@@ -395,8 +406,7 @@
 
 <body>
   <header>
-    <h1>Simplex-CCT Terrain + Cave Simulator</h1><span>Terrain: simplex noise. Caves: value noise. Tested in a
-      simulation engine.</span>
+    <h1>CCT Terrain Generator</h1><span>Simplex or value noise terrain with value noise caves, built with /execute commands.</span>
   </header>
 
   <main>
@@ -404,8 +414,9 @@
       <details class="pn">
     <summary><b>How to use</b></summary>
     <ol>
-      <li>Pick a terrain preset, or set the area, seed, octaves and water yourself.</li>
+      <li>Pick a terrain type (value is more compact, simplex more natural), then set the area, seed and water.</li>
       <li>Optional: turn on “Enable caves” and adjust their height and density.</li>
+      <li>Optional: set the block of each depth under “Material layers”.</li>
       <li>Preview the result in the 2D Terrain, 2D Caves and 3D tabs.</li>
       <li>Open the Commands tab, do the setup described there in Minecraft Bedrock, then copy the commands and run them
         in order (For the first command, allow 3–5 ticks).</li>
@@ -413,6 +424,20 @@
   </details>
       <div class="grp">Terrain features</div>
       <div class="pn">
+        <h2>Terrain type</h2>
+        <select id="ttype" style="width:100%" aria-label="Terrain type">
+          <option value="simplex">Simplex noise (more natural)</option>
+          <option value="value">Value noise (more compact)</option>
+        </select>
+        <small>Value noise needs far fewer commands than simplex. Simplex can stack octaves for more natural shapes. Both work with water, material layers and caves.</small>
+      </div>
+      <div class="pn vx hide">
+        <h2>Value noise</h2>
+        <label>Cell size<select id="vcell"><option value="1">16</option><option value="2" selected>32</option><option value="4">64</option></select></label>
+        <label>Height (± blocks)<input type="number" id="vh" value="12" min="6" max="48" step="1"></label>
+        <small>Larger cells give wider hills. Very large heights lose a little precision.</small>
+      </div>
+      <div class="pn sx">
         <h2>Terrain preset</h2><select id="tpl" style="width:100%">
           <option value="">Choose a preset…</option>
           <option value="dataran">Plains</option>
@@ -436,7 +461,7 @@
         <label>Global seed<input type="number" id="seed" value="0" min="0" max="1000000"></label>
         <small>Seed &lt; 1,000,000. Above that, the hash loses float32 precision.</small>
       </div>
-      <div class="pn">
+      <div class="pn sx">
         <h2>Octaves</h2>
         <table>
           <thead>
@@ -464,6 +489,14 @@
         <h2>Water</h2>
         <label>Fill water<input type="checkbox" id="wat" checked></label>
         <label>Sea level (Y)<input type="number" id="sea" value="62"></label>
+      </div>
+      <div class="pn">
+        <h2>Material layers</h2>
+        <label>Use layers<input type="checkbox" id="lay" checked></label>
+        <div id="lbox"></div>
+        <div class="row"><button id="ladd">+ layer</button><button id="lrst">Default</button></div>
+        <input type="hidden" id="layers">
+        <small>Listed from the surface down. Thickness is in blocks; the last block fills everything below.</small>
       </div>
       <div class="grp">Cave features</div>
       <div class="pn"><label class="sw">Enable caves (value noise)<input type="checkbox" id="cave"></label>
@@ -521,9 +554,16 @@
           zoom.</small>
       </div>
       <div id="cm" class="hide">
+        <div class="tpack">
+          <label class="sw fullsw">Full command (no manual setup)<input type="checkbox" id="full"></label>
+          <small>On: the commands and the .mcpack include the setup and remove everything at the end. Off: set up manually.</small><div class="row"><input type="text" id="tname" maxlength="40" placeholder="Terrain name (letters, numbers)" aria-label="Terrain name"><button id="tsave">Save</button><button id="tone" class="pr">Download .mcpack</button></div>
+          <div id="tlist"></div>
+          <div class="row" style="margin-top:8px"><button id="tsel">Download selected as one .mcpack</button></div>
+          <small id="tmsg" role="status"></small></div>
         <div class="row"><button id="cp" class="pr">Copy all</button><span id="cs" style="color:var(--mut)"></span>
-        </div><small>Setup: a “point” structure (Stand Rotation a=180°, b=90°, c=0°, d=270°), two stands tagged nxs (yaw 0 and 180), and one stand
+        </div><small id="setup">Setup: a “point” structure (Stand Rotation a=180°, b=90°, c=0°, d=270°), two stands tagged nxs (yaw 0 and 180), and one stand
           tagged O at 0 0 0 (ticking area). Run the commands in order.</small>
+        <div id="kind" class="kind" role="status"></div>
         <div id="cl"></div>
       </div>
     </section>
@@ -598,9 +638,13 @@
       }
       CAVE = {p, lo, hi, th, lid, cols, air, mx, open}
     }
+    const isValue = () => $('ttype').value === 'value';
+    function valuePar() {const h = Math.min(48, Math.max(6, +$('vh').value || 12)); return {s: +$('vcell').value, N: Math.round(4096 * h / 6)}}
     function compute() {
       const N = +$('nch').value; n = N * 16; const ox = +$('ox').value * 16, oz = +$('oz').value * 16, base = +$('base').value, gs = +$('seed').value;
-      H = new Float32Array(n * n); RAW = new Float64Array(n * n); OC = octs().filter(o => o.on);
+      H = new Float32Array(n * n); RAW = new Float64Array(n * n); OC = isValue() ? [] : octs().filter(o => o.on);
+      if (isValue()) {const v = valuePar(), F = valueField(3, gs, v.s); OC = [{cell: 16 * v.s}]; for (let z = 0; z < n; z++)for (let x = 0; x < n; x++)RAW[z * n + x] = v.N / 4096 * F(ox + x, oz + z)}
+      else
       for (const o of OC) {
         const c = o.cell, i0 = Math.floor(ox / c) - 1, j0 = Math.floor(oz / c) - 1, w = Math.floor((ox + n) / c) - i0 + 3, h = Math.floor((oz + n) / c) - j0 + 3, gx = new Float32Array(w * h), gz = new Float32Array(w * h);
         for (let j = 0; j < h; j++)for (let i = 0; i < w; i++) {const t = theta((i + i0) * c, (j + j0) * c, gs + o.s) * DG; gx[j * w + i] = -Math.sin(t); gz[j * w + i] = Math.cos(t)}
@@ -616,10 +660,38 @@
       }
       let mn = 1e9, mx = -1e9, sm = 0, sq = 0; for (let k = 0; k < H.length; k++) {RAW[k] = f(RAW[k]); const v = Math.floor(RAW[k] + base); H[k] = v; if (v < mn) mn = v; if (v > mx) mx = v; sm += v; sq += v * v}
       const mean = sm / H.length; stats = {mn, mx, sd: Math.sqrt(sq / H.length - mean * mean)};
-      $('st').textContent = `${N}×${N} chunks (${n}×${n} blocks) · height ${mn}…${mx} · std. deviation ${stats.sd.toFixed(2)} · ${OC.length} octaves`;
+      $('st').textContent = `${N}×${N} chunks (${n}×${n} blocks) · height ${mn}…${mx} · std. deviation ${stats.sd.toFixed(2)} · ${isValue() ? 'value noise, cell ' + OC[0].cell : 'simplex, ' + OC.length + ' octaves'}`;
       computeCave(); if (CAVE) $('st').textContent += ` · caves: ${(100 * CAVE.cols / (n * n)).toFixed(1)}% of columns, max thickness ${CAVE.mx}, ${CAVE.air} air blocks, ${CAVE.open} cave entrance columns`;
       if (sliceZ === null || sliceZ >= n) sliceZ = n >> 1
     }
+    /* ---------- lapisan material ---------- */
+    const BLK = {grass: [92, 153, 71], dirt: [138, 99, 61], stone: [122, 122, 128], deepslate: [72, 72, 78], sand: [216, 203, 150], sandstone: [199, 180, 125], gravel: [140, 132, 128], clay: [158, 164, 176], andesite: [134, 135, 134], granite: [154, 108, 90], diorite: [190, 190, 192], tuff: [108, 110, 100]};
+    const LDEF = {l: [['grass', 1], ['dirt', 2]], r: 'stone'};
+    let LY = JSON.parse(JSON.stringify(LDEF));
+    /* rentang kedalaman: 0 = blok permukaan; d1 null = sampai dasar */
+    function spans() {
+      if (!$('lay').checked) return [{b: 'grass', d0: 0, d1: null}];
+      let d = 0; const out = LY.l.map(([b, t]) => {const x = {b, d0: d, d1: d + t - 1}; d += t; return x});
+      out.push({b: LY.r, d0: d, d1: null}); return out
+    }
+    function drawLayers() {
+      $('layers').value = JSON.stringify(LY); const box = $('lbox'); box.innerHTML = '';
+      const sel = v => `<select aria-label="Block">${Object.keys(BLK).map(b => `<option value="${b}" ${b === v ? 'selected' : ''}>${b}</option>`).join('')}</select>`;
+      [...LY.l, [LY.r, null]].forEach(([b, t], i) => {
+        const row = document.createElement('div'); row.className = 'lrow';
+        row.innerHTML = sel(b) + (t === null ? '<small>all the rest</small>' : `<input type="number" min="1" max="64" value="${t}" aria-label="Thickness"><button aria-label="Remove layer">×</button>`);
+        row.querySelector('select').onchange = e => {if (t === null) LY.r = e.target.value; else LY.l[i][0] = e.target.value; changed()};
+        if (t !== null) {
+          row.querySelector('input').onchange = e => {LY.l[i][1] = Math.min(64, Math.max(1, Math.round(+e.target.value) || 1)); changed()};
+          row.querySelector('button').onclick = () => {LY.l.splice(i, 1); changed()}
+        }
+        box.appendChild(row)
+      })
+    }
+    function changed() {drawLayers(); upd()}
+    $('ladd').onclick = () => {if (LY.l.length < 8) {LY.l.push(['stone', 3]); changed()} };
+    $('lrst').onclick = () => {LY = JSON.parse(JSON.stringify(LDEF)); changed()};
+    drawLayers();
     /* ---------- warna & 2D ---------- */
     function col(h, sea) {
       const t = h - sea, sp = Math.max(8, stats.mx - sea); if (t < 0) {const u = Math.max(0, 1 + t / Math.max(8, sea - stats.mn)); return [30 + 60 * u, 90 + 80 * u, 150 + 80 * u]}
@@ -654,8 +726,8 @@
       const S = Math.max(1, Math.floor(760 / n)), V = Math.max(2, Math.min(S, 6)), cv = $('cx'); cv.width = n * S; cv.height = (y1 - y0) * V; const g = cv.getContext('2d');
       const bar = (x, a, b, c) => {if (b < a) return; g.fillStyle = c; g.fillRect(x * S, (y1 - b - 1) * V, S, (b - a + 1) * V)};
       g.fillStyle = '#cfe4f2'; g.fillRect(0, 0, cv.width, cv.height);
-      for (let x = 0; x < n; x++) {const k = z * n + x, t = H[k]; bar(x, y0, t, '#8a6a48'); bar(x, t, t, '#5f9e4f'); if (CAVE.lid[k]) bar(x, Math.max(y0, t - CAVE.p.R), t, '#8d9299'); if (water) bar(x, t + 1, sea, '#2c6fa8'); if (CAVE.th[k]) bar(x, CAVE.lo[k], CAVE.hi[k], '#15110e')}
-      $('gi').textContent = `Cross-section at z = ${+$('oz').value * 16 + z} · Y ${y0} (bottom) to ${y1} (top) · brown: ground, black: cave, gray: water protection, blue: water`
+      for (let x = 0; x < n; x++) {const k = z * n + x, t = H[k]; for (const p of spans()) bar(x, p.d1 === null ? y0 : Math.max(y0, t - p.d1), t - p.d0, `rgb(${BLK[p.b]})`); if (CAVE.lid[k]) bar(x, Math.max(y0, t - CAVE.p.R), t, '#8d9299'); if (water) bar(x, t + 1, sea, '#2c6fa8'); if (CAVE.th[k]) bar(x, CAVE.lo[k], CAVE.hi[k], '#15110e')}
+      $('gi').textContent = `Cross-section at z = ${+$('oz').value * 16 + z} · Y ${y0} (bottom) to ${y1} (top) · colored bands: material layers, black: cave, gray: water protection, blue: water`
     }
     $('slz').oninput = e => {sliceZ = +e.target.value; dg()};
     const cgPos = e => {const r = $('cg').getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * n), Math.floor((e.clientY - r.top) / r.height * n)]};
@@ -709,7 +781,7 @@
       if (mode !== 'cave') {
         const P = [], C = [], bot = (CAVE ? CAVE.p.B : stats.mn) - 6 - sea;
         const vert = (i, j) => {const k = (j * m + i) * 3; return [pos[k], pos[k + 1], pos[k + 2]]};
-        /* lapisan: rumput 1 blok, tanah 3 blok, sisanya batu */
+        /* warna dinding mengikuti lapisan material */
         let hole = null; /* rentang Y gua pada kolom dinding yang sedang digambar */
         const strip = (p, q, d0, d1, c) => {
           const y = (v, d) => d === null ? bot : Math.max(bot, v[1] - d);
@@ -728,7 +800,7 @@
           const mid = p.map((v, i) => (v + q[i]) / 2);
           for (const [u, w, col] of [[p, mid, p], [mid, q, q]]) {
             hole = column(col);
-            strip(u, w, 0, 1, t([.36, .6, .28])); strip(u, w, 1, 4, t([.54, .39, .24])); strip(u, w, 4, null, t([.48, .48, .5]))
+            for (const p of spans()) strip(u, w, p.d0, p.d1 === null ? null : p.d1 + 1, t(BLK[p.b].map(v => v / 255)))
           }
           if (water && (p[1] < 0 || q[1] < 0)) quad(P, C, p, q, [q[0], Math.max(0, q[1]), q[2]], [p[0], Math.max(0, p[1]), p[2]], t([.17, .43, .66]))
         };
@@ -768,44 +840,76 @@
     }
     const HN = [40009, 40277, 40231, 10331, 10111, 10091, 40087, 10343];
     function caveAcc(N) {return [['a', '0 ~4~', '-4~256 -4', '~45~'], ['b', '0~4~', '-4~256 4', '~-45~'], ['c', '0~4~', '4~256 4', '~45~'], ['d', '0~4~', '4~256 -4', '~-45~']].map(([nm, fa, fb, rot]) => [nm, `/execute positioned 0 2048 0 as @e[type=xp_orb] rotated as @s positioned ^^-2048^ facing ~~4 0 positioned ^^^11.313708 facing ${fa} positioned ^^^11.313708 facing ${fb} positioned 0 0 0 rotated ${rot} positioned ^^^16384 facing ~~-11585.2375 0 positioned ^^^16384 facing ~4096 0~ positioned as @e[type=armor_stand,tag=point,name=${nm}] positioned 0~ 0 positioned ^^2048^ facing ~ 2048~-2048 positioned ^^-2048^ facing 0~256 0 positioned 0 0 0 rotated ~45~ positioned ^^^16384 facing ~~-11585.2375 0 positioned ^^^16384 facing ~8192 0~ positioned as @s positioned ^^^-${N} run tp @s ~${N}~~`])}
+    /* mode full command: setup otomatis, hanya sekali selagi belum ada stand point */
+    const ONCE = '/execute if entity @e[type=fishing_hook] unless entity @e[tag=point] run ';
+    const SETUP = [['Add ticking area', ONCE + 'tickingarea add circle 0 0 0 1 terrain'],
+      ...[['nxs', 0], ['nxs', 180], ['a', 180], ['b', 90], ['c', 0], ['d', 270]].map(([nm, y]) => [`Summon stand ${nm} (yaw ${y})`, `${ONCE}summon armor_stand 0 0 0 ${y} 0 none ${nm}`]),
+      ['Tag nxs stands', '/tag @e[type=armor_stand,name=nxs] add nxs'], ['Tag one stand as O', '/tag @e[type=armor_stand,name=nxs,c=1] add O'],
+      ['Tag point stands', '/execute as @e[type=armor_stand] unless entity @s[name=!a,name=!b,name=!c,name=!d] run tag @s add point']];
+    const END = '/execute if entity @e[tag=point] as @e unless entity @s[type=!xp_orb,type=!fishing_hook,tag=!point,tag=!O,tag=!nxs] run kill @s';
     /* mengembalikan [judul, perintah, kelompok] */
     function cmds() {
-      const L = [], gs = +$('seed').value, base = +$('base').value, sea = +$('sea').value, water = $('wat').checked, cave = $('cave').checked;
-      let G = '1. Terrain (simplex)'; const add = (t, c) => L.push([t, c, G]);
+      const L = [], gs = +$('seed').value, base = +$('base').value, sea = +$('sea').value, water = $('wat').checked, cave = $('cave').checked, full = $('full').checked;
+      const value = isValue(), TG = `1. Terrain (${value ? 'value' : 'simplex'} noise)`; let G = TG; const add = (t, c) => L.push([t, c, G]);
+      const restore = () => ['a|180', 'b|90', 'c|0', 'd|270'].forEach(q => {const [nm, y] = q.split('|'); add(`Restore rotation of stand ${nm}`, `/execute as @e[name=${nm},tag=point] at @s run tp @s ~ ~ ~ ${y} 0`)});
+      if (full) {G = '0. Setup'; SETUP.forEach(x => add(x[0], x[1])); G = TG}
       const hashR = (s, seed) => {const r = {SN: 1048576 / s, H: 8 * s, Q: 4096 * s}; HN.forEach((v, j) => r['n' + j] = v + seed); return r};
-      OC.forEach((o, i) => {
+      if (value) {
+        const v = valuePar(), r = hashR(v.s, gs);
+        if (!full) add('Load structure', TPL[0]);
+        add(`Snap to cell ${16 * v.s}`, sub(TPL[1], r)); add(`Hash cell ${16 * v.s}, seed ${gs}`, sub(TPL[2], r)); add('Spread 256 orbs', sub(TPL[3], r));
+        caveAcc(v.N).forEach(x => add('Value noise · corner ' + x[0], x[1]))
+      } else octs().filter(o => o.on).forEach((o, i) => {
         const s = o.cell / 16, r = hashR(s, gs + o.s);
-        if (!i) add('Load structure', TPL[0]); else['a|180', 'b|90', 'c|0', 'd|270'].forEach(q => {const [nm, y] = q.split('|'); add(`Restore rotation of stand ${nm}`, `/execute as @e[name=${nm},tag=point] at @s run tp @s ~ ~ ~ ${y} 0`)});
+        if (i) restore(); else if (!full) add('Load structure', TPL[0]);
         add(`Snap to cell ${o.cell}`, sub(TPL[1], r)); add(`Hash cell ${o.cell}, seed ${gs + o.s}`, sub(TPL[2], r)); if (!i) add('Spread 256 orbs', sub(TPL[3], r));
         kern(o).forEach(x => add(`Octave ${i + 1} (cell ${o.cell}${o.m ? ', mirrored' : ''}) · ${x[0]}`, x[1]))
       });
       add('Fill terrain columns', `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ~${base} ~ grass replace air`);
       if (water) {G = '2. Water'; add('Fill water up to Y=' + sea, `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ${sea} ~ water replace air`)}
+      /* lapisan material dipasang paling akhir; blok yang sudah grass tidak perlu perintah */
+      const mats = spans().filter(p => p.b !== 'grass'), keep = cave && mats.length > 0;
       if (cave) {
         const p = cavePar(), r = {a: hashR(p.s, p.sa), b: hashR(p.s, p.sb)};
         const orb = '/execute at @e[type=xp_orb] run fill';
-        const swap = () => add('Remove old stands', `/kill @e[tag=point]`);
+        /* siapkan stand point untuk lintasan gua: pakai ulang (full) atau muat ulang */
+        const reload = () => {if (full) restore(); else {add('Remove old stands', `/kill @e[tag=point]`); add('Load structure', TPL[0])}};
         if (water) {G = '3. Caves: water protection'; add(`Temporarily lock the top ${p.R + 1} blocks in columns with surface ≤ Y ${sea + p.R}`, `/execute as @e[type=xp_orb] at @s positioned ~ -1000 ~ if entity @s[r=${1000 + sea - base + p.R}] positioned as @s run fill ~ ~${base - p.R} ~ ~ ~${base} ~ netherite_block replace grass`)}
         G = '4. Caves (value noise): ceiling';
-        add('Move terrain orbs out of the world', `/execute as @e[type=xp_orb] at @s run tp @s ~ -1000 ~`); add('Remove terrain orbs', `/execute as @e[type=xp_orb] run kill @s`); swap();
-        add('Load structure', TPL[0]); add(`Snap to cell ${16 * p.s}`, sub(TPL[1], r.a)); add(`Ceiling hash, seed ${p.sa}`, sub(TPL[2], r.a).replace(/\^\^\^3 rotated ~180~ positioned \^\^\^3/, `^^^${p.ka} rotated ~180~ positioned ^^^${p.ka}`));
+        if (keep) add('Keep terrain orbs for the material layers', `/tag @e[type=xp_orb] add cct_t`);
+        else {add('Move terrain orbs out of the world', `/execute as @e[type=xp_orb] at @s run tp @s ~ -1000 ~`); add('Remove terrain orbs', `/execute as @e[type=xp_orb] run kill @s`)}
+        const from = L.length; reload();
+        add(`Snap to cell ${16 * p.s}`, sub(TPL[1], r.a)); add(`Ceiling hash, seed ${p.sa}`, sub(TPL[2], r.a).replace(/\^\^\^3 rotated ~180~ positioned \^\^\^3/, `^^^${p.ka} rotated ~180~ positioned ^^^${p.ka}`));
         add('Spread 256 cave orbs', sub(TPL[3], r.a)); caveAcc(4096).forEach(x => add('Accumulate corner ' + x[0] + ' (ceiling)', x[1]));
         add('Mark cave candidates (grass blocks only)', `${orb} ~ ${p.B} ~ ~ ~${p.cc} ~ barrier replace grass`);
         G = '5. Caves (value noise): floor';
-        add('Reset orb height', `/execute as @e[type=xp_orb] at @s run tp @s ~ 0 ~`); swap();
-        add('Load structure', TPL[0]); add(`Snap to cell ${16 * p.s}`, sub(TPL[1], r.b)); add(`Floor hash, seed ${p.sb}`, sub(TPL[2], r.b).replace(/\^\^\^3 rotated ~180~ positioned \^\^\^3/, `^^^${p.kb} rotated ~180~ positioned ^^^${p.kb}`));
+        add('Reset orb height', `/execute as @e[type=xp_orb] at @s run tp @s ~ 0 ~`); reload();
+        add(`Snap to cell ${16 * p.s}`, sub(TPL[1], r.b)); add(`Floor hash, seed ${p.sb}`, sub(TPL[2], r.b).replace(/\^\^\^3 rotated ~180~ positioned \^\^\^3/, `^^^${p.kb} rotated ~180~ positioned ^^^${p.kb}`));
         caveAcc(4096).forEach(x => add('Accumulate corner ' + x[0] + ' (floor)', x[1]));
         add('Restore ground below the cave floor', `${orb} ~ ${p.B} ~ ~ ~${p.fc} ~ grass replace barrier`);
         add('Turn remaining markers into hollow space', `${orb} ~ ${p.B} ~ ~ ${p.top} ~ air replace barrier`);
         if (water) {G = '6. Caves: remove water protection'; add('Turn the protection layer back into grass', `${orb} ~ -59 ~ ~ ${sea + p.R} ~ grass replace netherite_block`)}
+        /* perintah gua tidak boleh menyentuh orb terrain yang disimpan */
+        if (keep) for (let i = from; i < L.length; i++) L[i][1] = L[i][1].split('@e[type=xp_orb]').join('@e[type=xp_orb,tag=!cct_t]')
       }
-      G = (cave ? (water ? '7' : '6') : water ? '3' : '2') + '. Finish'; add('Clean up', TPL[4]); return L
+      if (mats.length) {
+        G = (parseInt(G) + 1) + '. Material layers';
+        const at = `/execute at @e[type=xp_orb${keep ? ',tag=cct_t' : ''}] run fill`;
+        mats.forEach(p => add(p.d1 === null ? `${p.b}: from depth ${p.d0 + 1} down` : `${p.b}: depth ${p.d0 + 1}${p.d1 > p.d0 ? '–' + (p.d1 + 1) : ''}`,
+          `${at} ~ ${p.d1 === null ? -59 : '~' + (base - p.d1)} ~ ~ ~${base - p.d0} ~ ${p.b} replace grass`))
+      }
+      G = (parseInt(G) + 1) + '. Finish'; add('Clean up', full ? END : TPL[4]); return L
     }
     let TXT = '';
+    const SETUPTXT = $('setup').textContent;
     function dcm() {
       let last = ''; const L = cmds(), cnt = s => (s.match(/\b(positioned|facing|rotated|if|unless|as|at|in|align)\b/g) || []).length; let tot = 0, mx = 0;
       $('cl').innerHTML = L.map((x, i) => {const c = cnt(x[1]); tot += c; mx = Math.max(mx, x[1].length); const hd = x[2] === last ? '' : `<h3>${last = x[2]}</h3>`; return hd + `<div class=cm><div><span>[${i + 1}] ${x[0]}</span><span>${c} sub · ${x[1].length} chars</span></div><pre></pre></div>`}).join('');
-      [...$('cl').querySelectorAll('pre')].forEach((p, i) => p.textContent = L[i][1]); $('cs').textContent = `${L.length} commands · ${tot} subcommands · longest ${mx} characters`; TXT = L.map((x, i) => `# [${i + 1}] ${x[2]} | ${x[0]}\n${x[1]}`).join('\n\n')
+      $('setup').textContent = $('full').checked ? 'Full command mode: no manual setup needed. Cast the fishing rod and run the commands in order.' : SETUPTXT;
+      [...$('cl').querySelectorAll('pre')].forEach((p, i) => p.textContent = L[i][1]); $('cs').textContent = `${L.length} commands · ${tot} subcommands · longest ${mx} characters`; const other = $('ttype').value; $('ttype').value = other === 'value' ? 'simplex' : 'value'; const m = cmds().length; $('ttype').value = other;
+      const nv = isValue() ? L.length : m, ns = isValue() ? m : L.length;
+      $('kind').innerHTML = `<b>These are the ${isValue() ? 'VALUE' : 'SIMPLEX'} noise terrain commands</b> you are simulating.<br><small>With the current settings: value = ${nv} commands, simplex = ${ns} commands. Value noise is more compact.</small>`;
+      TXT = `# ${isValue() ? 'VALUE' : 'SIMPLEX'} noise terrain\n\n` + L.map((x, i) => `# [${i + 1}] ${x[2]} | ${x[0]}\n${x[1]}`).join('\n\n')
     }
     $('cp').onclick = () => {const ok = () => {$('cp').textContent = 'Copied ✓'; setTimeout(() => $('cp').textContent = 'Copy all', 1500)}; const fb = () => {const t = document.createElement('textarea'); t.value = TXT; document.body.appendChild(t); t.select(); try {document.execCommand('copy'); ok()} catch (e) { } t.remove()}; try {navigator.clipboard.writeText(TXT).then(ok, fb)} catch (e) {fb()} };
 
@@ -814,9 +918,10 @@
     function show(t) {tab = t;['d2', 'gv', 'd3', 'cm'].forEach(k => $(k === 'd2' ? 'd2w' : k).classList.toggle('hide', k !== t)); document.querySelectorAll('.tabs button[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t)); render()}
     function render() {if (dirty) {compute(); dirty = false; d3dirty = cmdirty = true} if (tab === 'd2') {d2()} else if (tab === 'gv') {dg()} else if (tab === 'd3' && d3dirty) {build3(); d3dirty = false} else if (tab === 'd3') draw3(); else if (tab === 'cm' && cmdirty) {dcm(); cmdirty = false} }
     let d3dirty = true, cmdirty = true;
-    function syncCave() {const on = $('cave').checked; $('cvp').classList.toggle('hide', !on); $('tgv').classList.toggle('hide', !on); if (!on && tab === 'gv') show('d2')}
+    function syncCave() {document.querySelectorAll('.sx').forEach(e => e.classList.toggle('hide', isValue())); document.querySelectorAll('.vx').forEach(e => e.classList.toggle('hide', !isValue()));const on = $('cave').checked; $('cvp').classList.toggle('hide', !on); $('tgv').classList.toggle('hide', !on); if (!on && tab === 'gv') show('d2')}
     function upd() {syncCave(); clearTimeout(tm); tm = setTimeout(() => {dirty = true; render()}, 120)}
     document.querySelectorAll('aside input,aside select,#o3 input,#o3 select').forEach(e => e.addEventListener('input', () => {if (e.id === 'nch') $('nchv').textContent = e.value; if (e.id === 'cgap') $('cgapv').textContent = e.value; if (e.id === 'pr') $('prv').textContent = (+e.value).toFixed(2); if (['m3', 'cut'].includes(e.id)) {d3dirty = true; render()} else if (!['pr', 'a32'].includes(e.id)) upd()}));
+    $('full').onchange = upd;
     $('oct').addEventListener('input', upd); $('oct').addEventListener('change', upd);
     document.querySelectorAll('.tabs button[data-t]').forEach(b => b.onclick = () => show(b.dataset.t));
     document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => setPre(b.dataset.p));
@@ -826,9 +931,70 @@
     const TP = {dataran: [[64, 32, 16], .5, 14, 69, 'Plains: nearly flat land with very gentle hills. About 99% above sea level.'], perbukitan: [[64, 32, 16], .6, 34, 73, 'Hills: medium hills with a few low valleys. About 95% land.'], pegunungan: [[128, 64, 32, 16], .72, 70, 86, 'Mountains: large ridges and high peaks (can exceed 130). Has valleys and lakes, about 92% land.'], benua: [[128, 64, 32, 16], .62, 48, 64, 'Continents and coasts: large landmasses split by sea, with winding coastlines. About 54% land.'], pulau: [[64, 32, 16], .6, 45, 60, 'Islands: a few medium islands in the ocean. About 36% land.'], kepulauan: [[64, 32, 16], .62, 60, 53, 'Small archipelago: many small, steep islands. About 19% land.'], lautan: [[64, 32, 16], .55, 12, 45, 'Deep ocean: a gently rolling seabed about 17 blocks below sea level. No land.']};
     function applyTpl(k) {const t = TP[k]; if (!t) return; $('oct').innerHTML = ''; t[0].forEach((c, i) => row({cell: c, A: +(t[2] * Math.pow(c / 32, Math.log2(1 / t[1]))).toFixed(2), s: i * 101, m: i % 2 === 1})); $('pr').value = t[1]; $('prv').textContent = t[1].toFixed(2); $('a32').value = t[2]; $('base').value = t[3]; $('sea').value = 62; $('tpn').textContent = t[4]; upd()}
     $('tpl').addEventListener('change', e => applyTpl(e.target.value));
-    function start(d) {if (d && d.o) {for (const [id, v] of Object.entries(d.f)) {const e = $(id); if (!e) continue; if (e.type === 'checkbox') e.checked = v; else e.value = v} $('oct').innerHTML = ''; d.o.forEach(row); $('nchv').textContent = $('nch').value; $('cgapv').textContent = $('cgap').value; $('prv').textContent = (+$('pr').value).toFixed(2); upd()} else setPre(3)}
-    window.claude?.hot?.snapshot(() => ({o: octs(), f: Object.fromEntries([...document.querySelectorAll('aside input[id],aside select[id],#o3 input,#o3 select')].map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]))}));
+    function start(d) {if (d && d.o) {$('ttype').value = 'simplex'; for (const [id, v] of Object.entries(d.f)) {const e = $(id); if (!e) continue; if (e.type === 'checkbox') e.checked = v; else e.value = v} $('oct').innerHTML = ''; d.o.forEach(row); if (d.f.layers) LY = JSON.parse(d.f.layers); else $('lay').checked = false; drawLayers(); $('nchv').textContent = $('nch').value; $('cgapv').textContent = $('cgap').value; $('prv').textContent = (+$('pr').value).toFixed(2); upd()} else setPre(3)}
+    window.claude?.hot?.snapshot(() => ({o: octs(), f: Object.fromEntries([...document.querySelectorAll('aside input[id],aside select[id],#o3 input,#o3 select,#full')].map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]))}));
     window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+  </script>
+  <script>
+    /* ---------- saved terrains + .mcpack export ---------- */
+    (() => {
+      const KEY = 'cct_terrains', PACK = 'cct_pack';
+      const read = (k, d) => {try {return JSON.parse(localStorage.getItem(k)) || d} catch (e) {return d}};
+      const write = (k, v) => {try {localStorage.setItem(k, JSON.stringify(v)); return true} catch (e) {return false}};
+      let list = read(KEY, []);
+      const msg = t => $('tmsg').textContent = t;
+      const fname = s => s.trim().toLowerCase().replace(/ +/g, '_');
+      const snapshot = name => {
+        clearTimeout(tm); compute(); dirty = false; d3dirty = cmdirty = true; render();
+        return {name, c: cmds().map(x => x[1].replace(/^\//, '')), o: octs(), f: Object.fromEntries([...document.querySelectorAll('aside input[id],aside select[id],#o3 input,#o3 select,#full')].filter(e => e.id !== 'tname').map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]))}
+      };
+      const CRC = Array.from({length: 256}, (_, n) => {for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0});
+      const zip = files => {
+        const enc = new TextEncoder(), body = [], dir = []; let off = 0, len = 0;
+        const head = a => {const b = []; for (const [v, s] of a) for (let i = 0; i < s; i++) b.push(v >>> 8 * i & 255); return new Uint8Array(b)};
+        for (const [path, text] of files) {
+          const nm = enc.encode(path), d = enc.encode(text); let c = -1; for (const x of d) c = CRC[(c ^ x) & 255] ^ (c >>> 8); c = (c ^ -1) >>> 0;
+          const mid = [[20, 2], [0, 2], [0, 2], [0, 2], [0x5D98, 2], [c, 4], [d.length, 4], [d.length, 4], [nm.length, 2], [0, 2]];
+          body.push(head([[0x04034b50, 4], ...mid]), nm, d);
+          const e = head([[0x02014b50, 4], [20, 2], ...mid, [0, 2], [0, 2], [0, 2], [0, 4], [off, 4]]); dir.push(e, nm); len += e.length + nm.length; off += 30 + nm.length + d.length
+        }
+        return new Blob([...body, ...dir, head([[0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [len, 4], [off, 4], [0, 2]])], {type: 'application/octet-stream'})
+      };
+      const uuid = () => 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
+      const download = items => {
+        const big = items.find(t => t.c.length > 10000);
+        if (big) return msg(`“${big.name}” has more than 10,000 commands, too many for one function.`);
+        /* same UUID every time, higher version: re-importing updates the pack */
+        const p = read(PACK, null) || {a: uuid(), b: uuid(), v: 0}; p.v++; write(PACK, p);
+        const man = {format_version: 2, header: {name: 'CCT Terrain', description: items.map(t => '/function ' + fname(t.name)).join(', '), uuid: p.a, version: [1, 0, p.v], min_engine_version: [1, 21, 0]}, modules: [{type: 'data', uuid: p.b, version: [1, 0, p.v]}]};
+        const a = document.createElement('a'); a.href = URL.createObjectURL(zip([['manifest.json', JSON.stringify(man, null, 2)], ...items.map(t => [`functions/${fname(t.name)}.mcfunction`, t.c.join('\n') + '\n'])]));
+        a.download = (items.length === 1 ? fname(items[0].name) : 'cct_terrains') + '.mcpack'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        msg('Downloaded. In game: ' + man.header.description)
+      };
+      const draw = () => {
+        $('tlist').innerHTML = list.length ? '' : '<small>No saved terrains yet.</small>';
+        list.forEach((t, i) => {
+          const row = document.createElement('div'); row.className = 'trow';
+          row.innerHTML = '<label><input type="checkbox" checked><span></span></label><button>Load</button><button>Delete</button>';
+          row.querySelector('span').textContent = `${t.name} · ${t.f.ttype || 'simplex'} (/function ${fname(t.name)})`;
+          const [load, del] = row.querySelectorAll('button');
+          load.onclick = () => {start(t); upd(); $('tname').value = t.name; msg(`“${t.name}” loaded.`)};
+          del.onclick = () => {if (del.textContent === 'Delete') {del.textContent = 'Sure?'; return} list.splice(i, 1); write(KEY, list); draw()};
+          $('tlist').appendChild(row)
+        })
+      };
+      const getName = () => {const n = $('tname').value.trim().replace(/ +/g, ' '); if (!n) msg('Type a terrain name first.'); return n};
+      $('tname').oninput = e => e.target.value = e.target.value.replace(/[^A-Za-z0-9 ]/g, '');
+      $('tsave').onclick = () => {
+        const n = getName(); if (!n) return; const t = snapshot(n), i = list.findIndex(x => fname(x.name) === fname(n)), next = [...list];
+        if (i < 0) next.push(t); else next[i] = t;
+        if (!write(KEY, next)) return msg('Could not save: browser storage is full or blocked. You can still download this terrain.');
+        list = next; draw(); msg(i < 0 ? `“${n}” saved.` : `“${n}” updated.`)
+      };
+      $('tone').onclick = () => {const n = getName(); if (n) download([snapshot(n)])};
+      $('tsel').onclick = () => {const sel = list.filter((_, i) => $('tlist').querySelectorAll('input')[i].checked); if (sel.length) download(sel); else msg('Tick at least one saved terrain.')};
+      draw()
+    })();
   </script>
 </body>
 
