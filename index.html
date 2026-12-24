@@ -482,7 +482,7 @@
       OC.forEach((o, i) => {
         const s = o.cell / 16, r = { SN: 1048576 / s, H: 8 * s, Q: 4096 * s };[40009, 40277, 40231, 10331, 10111, 10091, 40087, 10343].forEach((v, j) => r['n' + j] = v + gs + o.s);
         if (!i) L.push(['Load structure', TPL[0]]); else['a|180', 'b|90', 'c|0', 'd|270'].forEach(q => { const [nm, y] = q.split('|'); L.push([`Restore stand rotation ${nm}`, `/execute as @e[name=${nm},tag=point] at @s run tp @s ~ ~ ~ ${y} 0`]) });
-        L.push([`Snapping cell ${o.cell}`, sub(TPL[1], r)], [`Hash cell ${o.cell}, seed ${gs + o.s}`, sub(TPL[2], r)]); if (!i) L.push(['Sebar 256 orb', sub(TPL[3], r)]);
+        L.push([`Snapping cell ${o.cell}`, sub(TPL[1], r)], [`Hash cell ${o.cell}, seed ${gs + o.s}`, sub(TPL[2], r)]); if (!i) L.push(['Spread 256 orb', sub(TPL[3], r)]);
         kern(o).forEach(x => L.push([`Octave ${i + 1} (cell ${o.cell}${o.m ? ', mirror' : ''}) · ${x[0]}`, x[1]]))
       });
       L.push(['fill the column', `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ~${base} ~ grass replace air`]); if ($('wat').checked) L.push(['Fill with water until Y=' + $('sea').value, `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ${+$('sea').value} ~ water replace air`]); L.push(['Clean', TPL[4]]); return L
