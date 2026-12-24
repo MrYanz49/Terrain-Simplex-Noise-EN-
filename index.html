@@ -4,7 +4,6 @@
 <head>
   <meta charset="utf-8">
   <title>Simplex-CCT Terrain + Cave Simulator</title>
-  <style>
     :root {
       --bg: #f2f5f7;
       --pn: #fff;
@@ -352,7 +351,7 @@
 <body>
   <header>
     <h1>Simplex-CCT Terrain + Cave Simulator</h1><span>Terrain: simplex noise. Caves: value noise. Tested in a
-      simulation engine.</span>
+      simulation engine, not yet in-game.</span>
   </header>
   <details class="pn" style="margin:14px 14px 0">
     <summary><b>How to use</b></summary>
@@ -462,8 +461,9 @@
             cave</span><span><i style="background:#3fe0d0"></i>cave entrance (breaks the surface)</span><span><i
               style="background:#2f5f8f"></i>underwater, no cave</span></div>
         <canvas id="cg"></canvas>
-        <div id="gi" class="key"></div><canvas id="cx"></canvas><small>Click the map to choose the cross-section line
-          (white line).</small>
+        <div id="gi" class="key"></div><label>Slice<input type="range" id="slz" min="0" max="191"
+            aria-label="Cross-section position"></label><canvas id="cx"></canvas><small>Drag the slider or click the map
+          to move the cross-section line (white line).</small>
       </div>
       <div id="d3" class="hide">
         <div class="row" id="o3"><select id="m3" aria-label="3D mode">
@@ -602,7 +602,7 @@
       }
       c.putImageData(im, 0, 0); const cv = $('cg'); cv.width = cv.height = n * S; const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(off, 0, 0, n * S, n * S);
       if ($('gc').checked) {g.strokeStyle = 'rgba(255,255,255,.16)'; g.beginPath(); for (let a = 0; a < n; a += 16) {g.moveTo(a * S + .5, 0); g.lineTo(a * S + .5, n * S); g.moveTo(0, a * S + .5); g.lineTo(n * S, a * S + .5)} g.stroke()}
-      g.fillStyle = '#fff'; g.fillRect(0, (sliceZ + .5) * S - 1, n * S, 2); section()
+      g.fillStyle = '#fff'; g.fillRect(0, (sliceZ + .5) * S - 1, n * S, 2); $('slz').max = n - 1; $('slz').value = sliceZ; section()
     }
     function section() {
       const z = sliceZ, sea = +$('sea').value, water = $('wat').checked, y0 = CAVE.p.B - 4; let y1 = sea; for (let x = 0; x < n; x++)y1 = Math.max(y1, H[z * n + x]); y1 += 4;
@@ -612,6 +612,7 @@
       for (let x = 0; x < n; x++) {const k = z * n + x, t = H[k]; bar(x, y0, t, '#8a6a48'); bar(x, t, t, '#5f9e4f'); if (CAVE.lid[k]) bar(x, Math.max(y0, t - CAVE.p.R), t, '#8d9299'); if (water) bar(x, t + 1, sea, '#2c6fa8'); if (CAVE.th[k]) bar(x, CAVE.lo[k], CAVE.hi[k], '#15110e')}
       $('gi').textContent = `Cross-section at z = ${+$('oz').value * 16 + z} · Y ${y0} (bottom) to ${y1} (top) · brown: ground, black: cave, gray: water protection, blue: water`
     }
+    $('slz').oninput = e => {sliceZ = +e.target.value; dg()};
     const cgPos = e => {const r = $('cg').getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * n), Math.floor((e.clientY - r.top) / r.height * n)]};
     $('cg').onclick = e => {const [, z] = cgPos(e); if (z >= 0 && z < n) {sliceZ = z; dg()} };
     $('cg').onmousemove = e => {const [x, z] = cgPos(e); if (!CAVE || x < 0 || z < 0 || x >= n || z >= n) return; const k = z * n + x; $('cg').title = `x ${+$('ox').value * 16 + x}, z ${+$('oz').value * 16 + z}: ` + (CAVE.th[k] ? `cave Y ${CAVE.lo[k]}..${CAVE.hi[k]}` : 'solid') + `, surface Y ${H[k]}`};
