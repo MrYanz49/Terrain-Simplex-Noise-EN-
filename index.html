@@ -363,9 +363,9 @@
       <div id="d2" class="cv"><canvas id="c2"></canvas>
         <div id="tip"></div>
       </div>
-      <div id="d3" class="hide"><canvas id="c3"></canvas><small>Seret: putar. Roda atau cubit: zoom.</small></div>
+      <div id="d3" class="hide"><canvas id="c3"></canvas><small>Drag: rotate. Scroll wheel or pinch: zoom.</small></div>
       <div id="cm" class="hide">
-        <div class="row"><button id="cp" class="pr">Salin semua</button><span id="cs" style="color:var(--mut)"></span>
+        <div class="row"><button id="cp" class="pr">Copy all</button><span id="cs" style="color:var(--mut)"></span>
         </div><small>Preparation: “point” structure (stands rotation a=180°, b=90°, c=0°, d=270°), two “nxs” tag stands (yaw 0 and 180), and one “O” tag stand at 0 0 0 (ticking area).</small>
         <div id="cl"></div>
       </div>
@@ -485,15 +485,15 @@
         L.push([`Snapping cell ${o.cell}`, sub(TPL[1], r)], [`Hash cell ${o.cell}, seed ${gs + o.s}`, sub(TPL[2], r)]); if (!i) L.push(['Spread 256 orb', sub(TPL[3], r)]);
         kern(o).forEach(x => L.push([`Octave ${i + 1} (cell ${o.cell}${o.m ? ', mirror' : ''}) · ${x[0]}`, x[1]]))
       });
-      L.push(['fill the column', `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ~${base} ~ grass replace air`]); if ($('wat').checked) L.push(['Fill with water until Y=' + $('sea').value, `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ${+$('sea').value} ~ water replace air`]); L.push(['Clean', TPL[4]]); return L
+      L.push(['fill the column', `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ~${base} ~ grass replace air`]); if ($('wat').checked) L.push(['Fill with water until Y=' + $('sea').value, `/execute at @e[type=xp_orb] run fill ~ -59 ~ ~ ${+$('sea').value} ~ water replace air`]); L.push(['Cleaning', TPL[4]]); return L
     }
     let TXT = '';
     function dcm() {
       const L = cmds(), cnt = s => (s.match(/\b(positioned|facing|rotated|if|unless|as|at|in|align)\b/g) || []).length; let tot = 0, mx = 0;
-      $('cl').innerHTML = L.map((x, i) => { const c = cnt(x[1]); tot += c; mx = Math.max(mx, x[1].length); return `<div class=cm><div><span>[${i + 1}] ${x[0]}</span><span>${c} sub · ${x[1].length} kar</span></div><pre></pre></div>` }).join('');
-      [...$('cl').querySelectorAll('pre')].forEach((p, i) => p.textContent = L[i][1]); $('cs').textContent = `${L.length} perintah · ${tot} subperintah · terpanjang ${mx} karakter`; TXT = L.map((x, i) => `# [${i + 1}] ${x[0]}\n${x[1]}`).join('\n\n')
+      $('cl').innerHTML = L.map((x, i) => { const c = cnt(x[1]); tot += c; mx = Math.max(mx, x[1].length); return `<div class=cm><div><span>[${i + 1}] ${x[0]}</span><span>${c} sub · ${x[1].length} char</span></div><pre></pre></div>` }).join('');
+      [...$('cl').querySelectorAll('pre')].forEach((p, i) => p.textContent = L[i][1]); $('cs').textContent = `${L.length} commands · ${tot} subcommand · longest ${mx} character`; TXT = L.map((x, i) => `# [${i + 1}] ${x[0]}\n${x[1]}`).join('\n\n')
     }
-    $('cp').onclick = () => { const ok = () => { $('cp').textContent = 'Tersalin ✓'; setTimeout(() => $('cp').textContent = 'Salin semua', 1500) }; const fb = () => { const t = document.createElement('textarea'); t.value = TXT; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok() } catch (e) { } t.remove() }; try { navigator.clipboard.writeText(TXT).then(ok, fb) } catch (e) { fb() } };
+    $('cp').onclick = () => { const ok = () => { $('cp').textContent = 'Copying ✓'; setTimeout(() => $('cp').textContent = 'Copy all', 1500) }; const fb = () => { const t = document.createElement('textarea'); t.value = TXT; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok() } catch (e) { } t.remove() }; try { navigator.clipboard.writeText(TXT).then(ok, fb) } catch (e) { fb() } };
 
     /* ---------- kontrol ---------- */
     let tab = 'd2', dirty = true, tm;
